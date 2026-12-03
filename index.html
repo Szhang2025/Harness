@@ -146,6 +146,7 @@
       font-size: 0.88rem;
       line-height: 1.5;
       color: #e2e8f0;
+      margin: 0;
     }
 
     code {
@@ -293,6 +294,56 @@
 
     .btn:hover { opacity: 0.92; }
 
+    .py-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 0.9rem 1.15rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .py-script-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.25rem 1.5rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .py-script-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .py-script-title {
+      margin: 0;
+      font-size: 1.15rem;
+      color: #fff;
+    }
+
+    .py-script-desc {
+      margin: 0.35rem 0 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .py-code-panel {
+      margin-top: 1rem;
+      display: none;
+    }
+
+    .py-code-panel.visible {
+      display: block;
+    }
+
     .q-card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -399,6 +450,7 @@
   <button data-tab="models">2. Ollama &amp; Model Comparison</button>
   <button data-tab="vocabulary">3. Vocabulary Glossary (24 Terms)</button>
   <button data-tab="quiz">4. Interactive Quiz (50 Questions)</button>
+  <button data-tab="pycode">5. Python Code Manager</button>
 </nav>
 
 <main>
@@ -441,340 +493,7 @@
         <li><strong>Local Heuristic Summarizer:</strong> Filters common English <em>stop words</em> (<code>the</code>, <code>and</code>, <code>is</code>) in Python to highlight top content words offline.</li>
         <li><strong>Local Open-Weight LLM via Ollama:</strong> Sends verified counts to <code>http://localhost:11434/api/chat</code> on your own machine.</li>
       </ul>
-
-      <h3>Situation A: Local Ollama Word-Count Harness (<code>ollama-harness.py</code>)</h3>
-      <pre><code>import argparse
-from collections import Counter
-from dataclasses import asdict, dataclass
-import json
-from pathlib import Path
-import re
-import time
-from typing import Callable, Optional
-from urllib import error, request
-
-
-@dataclass
-class HarnessResult:
-    file_path: str
-    total_words: int
-    unique_word_count: int
-    word_counts: dict[str, int]
-    duration_ms: float
-    model: str
-    llm_summary: Optional[str] = None
-
-
-def count_words_in_file(file_path: Path) -> Counter[str]:
-    """Deterministic tool that reads a text file and counts normalized words."""
-    text = file_path.read_text(encoding="utf-8")
-    words = re.findall(r"[a-z0-9']+", text.lower())
-    return Counter(words)
-
-
-def make_ollama_summarizer(
-    model: str = "llama3.2",
-    base_url: str = "http://localhost:11434/api/chat",
-    timeout_s: int = 60,
-    max_words_to_send: int = 50,
-) -> Callable[[dict[str, int]], str]:
-    """Creates a local Ollama summarizer function (no API key needed)."""
-
-    def summarize(word_counts: dict[str, int]) -> str:
-        trimmed_counts = dict(list(word_counts.items())[:max_words_to_send])
-        payload = {
-            "model": model,
-            "stream": False,
-            "options": {"temperature": 0},
-            "messages": [
-                {
-                    "role": "system",
-                    "content": (
-                        "You are a concise analyst. Summarize the provided word-frequency "
-                        "dictionary in 2-3 sentences. Do not change or invent any numbers."
-                    ),
-                },
-                {
-                    "role": "user",
-                    "content": f"Word frequencies:\n{json.dumps(trimmed_counts)}",
-                },
-            ],
-        }
-        req = request.Request(
-            base_url,
-            data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        try:
-            with request.urlopen(req, timeout=timeout_s) as resp:
-                body = json.loads(resp.read().decode("utf-8"))
-        except error.URLError as exc:
-            raise ConnectionError(
-                f"Could not reach Ollama at {base_url}. Make sure Ollama is running."
-            ) from exc
-        return body["message"]["content"].strip()
-
-    return summarize
-
-
-class WordCountHarness:
-    def __init__(
-        self,
-        model: str = "llama3.2",
-        counter_fn: Callable[[Path], Counter[str]] = count_words_in_file,
-        summarizer_fn: Optional[Callable[[dict[str, int]], str]] = None,
-    ) -> None:
-        self.model = model
-        self.counter_fn = counter_fn
-        self.summarizer_fn = summarizer_fn or make_ollama_summarizer(model=model)
-
-    def _validate_file(self, raw_path: str) -> Path:
-        path = Path(raw_path).expanduser().resolve()
-        if not path.exists():
-            raise FileNotFoundError(f"File not found: {path}")
-        if not path.is_file():
-            raise ValueError(f"Expected a file, got a directory: {path}")
-        return path
-
-    def run(self, file_path: str, top_n: Optional[int] = None) -> HarnessResult:
-        start = time.perf_counter()
-        validated_path = self._validate_file(file_path)
-        counts = self.counter_fn(validated_path)
-        sorted_items = sorted(counts.items(), key=lambda item: (-item[1], item[0]))
-        if top_n is not None:
-            sorted_items = sorted_items[:top_n]
-        word_counts = dict(sorted_items)
-        summary = self.summarizer_fn(word_counts) if self.summarizer_fn else None
-        elapsed_ms = (time.perf_counter() - start) * 1000
-        return HarnessResult(
-            file_path=str(validated_path),
-            total_words=sum(counts.values()),
-            unique_word_count=len(counts),
-            word_counts=word_counts,
-            duration_ms=round(elapsed_ms, 2),
-            model=self.model,
-            llm_summary=summary,
-        )</code></pre>
-
-      <h3>Situation B: CSV Data Audit &amp; Outlier Harness (<code>csv_audit_harness.py</code>)</h3>
-      <p>Useful when auditing tabular data: Python computes exact counts, missing values, mean, standard deviation, and z-score outliers first, then an optional <code>narrator_fn</code> explains the flagged rows.</p>
-      <pre><code>import csv
-from dataclasses import asdict, dataclass
-import json
-import math
-from pathlib import Path
-import time
-from typing import Callable, Optional
-
-
-@dataclass
-class CsvAuditResult:
-    file_path: str
-    column: str
-    row_count: int
-    valid_count: int
-    missing_count: int
-    mean: Optional[float]
-    std_dev: Optional[float]
-    outliers: list[dict[str, object]]
-    duration_ms: float
-    narrative: Optional[str] = None
-
-
-def audit_numeric_column(csv_path: Path, column: str, z_threshold: float = 2.0) -> dict[str, object]:
-    """Deterministically computes summary stats and flags z-score outliers in a CSV column."""
-    values: list[tuple[int, float]] = []
-    missing_count = 0
-
-    with csv_path.open(mode="r", encoding="utf-8", newline="") as f:
-        reader = csv.DictReader(f)
-        if not reader.fieldnames or column not in reader.fieldnames:
-            raise KeyError(f"Column '{column}' not found in {csv_path.name}")
-        for row_idx, row in enumerate(reader, start=1):
-            raw = (row.get(column) or "").strip()
-            if raw == "":
-                missing_count += 1
-                continue
-            try:
-                values.append((row_idx, float(raw)))
-            except ValueError:
-                missing_count += 1
-
-    valid_count = len(values)
-    if valid_count == 0:
-        return {
-            "row_count": missing_count,
-            "valid_count": 0,
-            "missing_count": missing_count,
-            "mean": None,
-            "std_dev": None,
-            "outliers": [],
-        }
-
-    nums = [v for _, v in values]
-    mean = sum(nums) / valid_count
-    variance = sum((x - mean) ** 2 for x in nums) / valid_count
-    std_dev = math.sqrt(variance)
-
-    outliers: list[dict[str, object]] = []
-    if std_dev > 0:
-        for row_idx, val in values:
-            z_score = (val - mean) / std_dev
-            if abs(z_score) &gt;= z_threshold:
-                outliers.append({
-                    "row": row_idx,
-                    "value": val,
-                    "z_score": round(z_score, 2),
-                })
-
-    return {
-        "row_count": valid_count + missing_count,
-        "valid_count": valid_count,
-        "missing_count": missing_count,
-        "mean": round(mean, 4),
-        "std_dev": round(std_dev, 4),
-        "outliers": outliers,
-    }
-
-
-class CsvAuditHarness:
-    """Harness for validating CSV inputs, computing exact stats/outliers, and summarizing findings."""
-
-    def __init__(
-        self,
-        z_threshold: float = 2.0,
-        narrator_fn: Optional[Callable[[dict[str, object]], str]] = None,
-    ) -> None:
-        self.z_threshold = z_threshold
-        self.narrator_fn = narrator_fn
-
-    def run(self, csv_path: str, column: str) -> CsvAuditResult:
-        start = time.perf_counter()
-        path = Path(csv_path).expanduser().resolve()
-        if not path.exists() or not path.is_file():
-            raise FileNotFoundError(f"CSV file not found: {path}")
-
-        stats = audit_numeric_column(path, column=column, z_threshold=self.z_threshold)
-        narrative = self.narrator_fn(stats) if self.narrator_fn else None
-        elapsed_ms = (time.perf_counter() - start) * 1000
-
-        return CsvAuditResult(
-            file_path=str(path),
-            column=column,
-            row_count=int(stats["row_count"]),
-            valid_count=int(stats["valid_count"]),
-            missing_count=int(stats["missing_count"]),
-            mean=stats["mean"],
-            std_dev=stats["std_dev"],
-            outliers=list(stats["outliers"]),
-            duration_ms=round(elapsed_ms, 2),
-            narrative=narrative,
-        )</code></pre>
-
-      <h3>Situation C: Batch Response Grading &amp; Rubric Harness (<code>batch_grading_harness.py</code>)</h3>
-      <p>Useful when evaluating multiple short answers or submissions: deterministic rubric checks compute exact concept coverage and scores first, while an optional <code>feedback_fn</code> formats constructive comments.</p>
-      <pre><code>from dataclasses import asdict, dataclass
-import json
-import time
-from typing import Callable, Optional
-
-
-@dataclass
-class SubmissionRecord:
-    submission_id: str
-    response_text: str
-
-
-@dataclass
-class GradedItem:
-    submission_id: str
-    passed_required_terms: list[str]
-    missing_required_terms: list[str]
-    score: float
-    feedback: str
-
-
-@dataclass
-class BatchGradingResult:
-    total_submissions: int
-    average_score: float
-    items: list[GradedItem]
-    duration_ms: float
-
-
-def deterministic_rubric_scorer(
-    response_text: str,
-    required_terms: list[str],
-    max_points: float = 10.0,
-) -&gt; tuple[float, list[str], list[str]]:
-    """Scores a response deterministically based on presence of required concept terms."""
-    normalized = response_text.lower()
-    passed = [t for t in required_terms if t.lower() in normalized]
-    missing = [t for t in required_terms if t.lower() not in normalized]
-    if not required_terms:
-        return max_points, [], []
-    score = round((len(passed) / len(required_terms)) * max_points, 2)
-    return score, passed, missing
-
-
-class BatchGradingHarness:
-    """Harness for grading batches of responses with deterministic checks plus optional feedback hooks."""
-
-    def __init__(
-        self,
-        required_terms: list[str],
-        max_points: float = 10.0,
-        feedback_fn: Optional[Callable[[str, list[str], float], str]] = None,
-    ) -&gt; None:
-        self.required_terms = required_terms
-        self.max_points = max_points
-        self.feedback_fn = feedback_fn
-
-    def run(self, submissions: list[SubmissionRecord]) -&gt; BatchGradingResult:
-        start = time.perf_counter()
-        graded: list[GradedItem] = []
-
-        for sub in submissions:
-            if not sub.submission_id.strip():
-                raise ValueError("Each submission must have a non-empty submission_id.")
-            score, passed, missing = deterministic_rubric_scorer(
-                sub.response_text,
-                required_terms=self.required_terms,
-                max_points=self.max_points,
-            )
-            if self.feedback_fn:
-                feedback = self.feedback_fn(sub.response_text, missing, score)
-            else:
-                feedback = (
-                    "All required concepts covered."
-                    if not missing
-                    else f"Missing terms: {', '.join(missing)}"
-                )
-
-            graded.append(
-                GradedItem(
-                    submission_id=sub.submission_id,
-                    passed_required_terms=passed,
-                    missing_required_terms=missing,
-                    score=score,
-                    feedback=feedback,
-                )
-            )
-
-        avg_score = (
-            round(sum(item.score for item in graded) / len(graded), 2)
-            if graded
-            else 0.0
-        )
-        elapsed_ms = (time.perf_counter() - start) * 1000
-
-        return BatchGradingResult(
-            total_submissions=len(graded),
-            average_score=avg_score,
-            items=graded,
-            duration_ms=round(elapsed_ms, 2),
-        )</code></pre>
+      <p>Use the <strong>5. Python Code Manager</strong> tab above to show/hide or copy each individual Python script on demand.</p>
     </div>
 
     <div class="card">
@@ -1007,6 +726,388 @@ class BatchGradingHarness:
     </div>
     <div id="quizContainer"></div>
   </section>
+
+  <!-- SECTION 5: PYTHON CODE MANAGER -->
+  <section id="pycode" class="section">
+    <div class="py-toolbar">
+      <div><strong>Individual Python Script Controls:</strong> Show or hide each script independently, or copy its source.</div>
+      <div class="btn-group">
+        <button class="btn secondary" id="btnShowAllPy">Show All Scripts</button>
+        <button class="btn secondary" id="btnHideAllPy">Hide All Scripts</button>
+      </div>
+    </div>
+
+    <div class="py-script-card">
+      <div class="py-script-header">
+        <div>
+          <h3 class="py-script-title">1. <code>ollama-harness.py</code> — Word Count &amp; Local Ollama Summarizer</h3>
+          <p class="py-script-desc">Validates a text file, counts normalized words deterministically, and optionally summarizes via local Ollama.</p>
+        </div>
+        <div class="btn-group">
+          <button class="btn" data-toggle-py="py-ollama">Show Code</button>
+          <button class="btn secondary" data-copy-py="code-ollama">Copy</button>
+        </div>
+      </div>
+      <div class="py-code-panel" id="py-ollama">
+        <pre><code id="code-ollama">import argparse
+from collections import Counter
+from dataclasses import asdict, dataclass
+import json
+from pathlib import Path
+import re
+import time
+from typing import Callable, Optional
+from urllib import error, request
+
+
+@dataclass
+class HarnessResult:
+    file_path: str
+    total_words: int
+    unique_word_count: int
+    word_counts: dict[str, int]
+    duration_ms: float
+    model: str
+    llm_summary: Optional[str] = None
+
+
+def count_words_in_file(file_path: Path) -> Counter[str]:
+    """Deterministic tool that reads a text file and counts normalized words."""
+    text = file_path.read_text(encoding="utf-8")
+    words = re.findall(r"[a-z0-9']+", text.lower())
+    return Counter(words)
+
+
+def make_ollama_summarizer(
+    model: str = "llama3.2",
+    base_url: str = "http://localhost:11434/api/chat",
+    timeout_s: int = 60,
+    max_words_to_send: int = 50,
+) -> Callable[[dict[str, int]], str]:
+    """Creates a local Ollama summarizer function (no API key needed)."""
+
+    def summarize(word_counts: dict[str, int]) -> str:
+        trimmed_counts = dict(list(word_counts.items())[:max_words_to_send])
+        payload = {
+            "model": model,
+            "stream": False,
+            "options": {"temperature": 0},
+            "messages": [
+                {
+                    "role": "system",
+                    "content": (
+                        "You are a concise analyst. Summarize the provided word-frequency "
+                        "dictionary in 2-3 sentences. Do not change or invent any numbers."
+                    ),
+                },
+                {
+                    "role": "user",
+                    "content": f"Word frequencies:\n{json.dumps(trimmed_counts)}",
+                },
+            ],
+        }
+        req = request.Request(
+            base_url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with request.urlopen(req, timeout=timeout_s) as resp:
+                body = json.loads(resp.read().decode("utf-8"))
+        except error.URLError as exc:
+            raise ConnectionError(
+                f"Could not reach Ollama at {base_url}. Make sure Ollama is running."
+            ) from exc
+        return body["message"]["content"].strip()
+
+    return summarize
+
+
+class WordCountHarness:
+    def __init__(
+        self,
+        model: str = "llama3.2",
+        counter_fn: Callable[[Path], Counter[str]] = count_words_in_file,
+        summarizer_fn: Optional[Callable[[dict[str, int]], str]] = None,
+    ) -> None:
+        self.model = model
+        self.counter_fn = counter_fn
+        self.summarizer_fn = summarizer_fn or make_ollama_summarizer(model=model)
+
+    def _validate_file(self, raw_path: str) -> Path:
+        path = Path(raw_path).expanduser().resolve()
+        if not path.exists():
+            raise FileNotFoundError(f"File not found: {path}")
+        if not path.is_file():
+            raise ValueError(f"Expected a file, got a directory: {path}")
+        return path
+
+    def run(self, file_path: str, top_n: Optional[int] = None) -> HarnessResult:
+        start = time.perf_counter()
+        validated_path = self._validate_file(file_path)
+        counts = self.counter_fn(validated_path)
+        sorted_items = sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+        if top_n is not None:
+            sorted_items = sorted_items[:top_n]
+        word_counts = dict(sorted_items)
+        summary = self.summarizer_fn(word_counts) if self.summarizer_fn else None
+        elapsed_ms = (time.perf_counter() - start) * 1000
+        return HarnessResult(
+            file_path=str(validated_path),
+            total_words=sum(counts.values()),
+            unique_word_count=len(counts),
+            word_counts=word_counts,
+            duration_ms=round(elapsed_ms, 2),
+            model=self.model,
+            llm_summary=summary,
+        )</code></pre>
+      </div>
+    </div>
+
+    <div class="py-script-card">
+      <div class="py-script-header">
+        <div>
+          <h3 class="py-script-title">2. <code>csv_audit_harness.py</code> — Tabular Data Audit &amp; Outlier Harness</h3>
+          <p class="py-script-desc">Checks CSV columns, computes mean, standard deviation, missing rows, and z-score outliers deterministically.</p>
+        </div>
+        <div class="btn-group">
+          <button class="btn" data-toggle-py="py-csv">Show Code</button>
+          <button class="btn secondary" data-copy-py="code-csv">Copy</button>
+        </div>
+      </div>
+      <div class="py-code-panel" id="py-csv">
+        <pre><code id="code-csv">import csv
+from dataclasses import asdict, dataclass
+import json
+import math
+from pathlib import Path
+import time
+from typing import Callable, Optional
+
+
+@dataclass
+class CsvAuditResult:
+    file_path: str
+    column: str
+    row_count: int
+    valid_count: int
+    missing_count: int
+    mean: Optional[float]
+    std_dev: Optional[float]
+    outliers: list[dict[str, object]]
+    duration_ms: float
+    narrative: Optional[str] = None
+
+
+def audit_numeric_column(csv_path: Path, column: str, z_threshold: float = 2.0) -> dict[str, object]:
+    """Deterministically computes summary stats and flags z-score outliers in a CSV column."""
+    values: list[tuple[int, float]] = []
+    missing_count = 0
+
+    with csv_path.open(mode="r", encoding="utf-8", newline="") as f:
+        reader = csv.DictReader(f)
+        if not reader.fieldnames or column not in reader.fieldnames:
+            raise KeyError(f"Column '{column}' not found in {csv_path.name}")
+        for row_idx, row in enumerate(reader, start=1):
+            raw = (row.get(column) or "").strip()
+            if raw == "":
+                missing_count += 1
+                continue
+            try:
+                values.append((row_idx, float(raw)))
+            except ValueError:
+                missing_count += 1
+
+    valid_count = len(values)
+    if valid_count == 0:
+        return {
+            "row_count": missing_count,
+            "valid_count": 0,
+            "missing_count": missing_count,
+            "mean": None,
+            "std_dev": None,
+            "outliers": [],
+        }
+
+    nums = [v for _, v in values]
+    mean = sum(nums) / valid_count
+    variance = sum((x - mean) ** 2 for x in nums) / valid_count
+    std_dev = math.sqrt(variance)
+
+    outliers: list[dict[str, object]] = []
+    if std_dev &gt; 0:
+        for row_idx, val in values:
+            z_score = (val - mean) / std_dev
+            if abs(z_score) &gt;= z_threshold:
+                outliers.append({
+                    "row": row_idx,
+                    "value": val,
+                    "z_score": round(z_score, 2),
+                })
+
+    return {
+        "row_count": valid_count + missing_count,
+        "valid_count": valid_count,
+        "missing_count": missing_count,
+        "mean": round(mean, 4),
+        "std_dev": round(std_dev, 4),
+        "outliers": outliers,
+    }
+
+
+class CsvAuditHarness:
+    """Harness for validating CSV inputs, computing exact stats/outliers, and summarizing findings."""
+
+    def __init__(
+        self,
+        z_threshold: float = 2.0,
+        narrator_fn: Optional[Callable[[dict[str, object]], str]] = None,
+    ) -> None:
+        self.z_threshold = z_threshold
+        self.narrator_fn = narrator_fn
+
+    def run(self, csv_path: str, column: str) -> CsvAuditResult:
+        start = time.perf_counter()
+        path = Path(csv_path).expanduser().resolve()
+        if not path.exists() or not path.is_file():
+            raise FileNotFoundError(f"CSV file not found: {path}")
+
+        stats = audit_numeric_column(path, column=column, z_threshold=self.z_threshold)
+        narrative = self.narrator_fn(stats) if self.narrator_fn else None
+        elapsed_ms = (time.perf_counter() - start) * 1000
+
+        return CsvAuditResult(
+            file_path=str(path),
+            column=column,
+            row_count=int(stats["row_count"]),
+            valid_count=int(stats["valid_count"]),
+            missing_count=int(stats["missing_count"]),
+            mean=stats["mean"],
+            std_dev=stats["std_dev"],
+            outliers=list(stats["outliers"]),
+            duration_ms=round(elapsed_ms, 2),
+            narrative=narrative,
+        )</code></pre>
+      </div>
+    </div>
+
+    <div class="py-script-card">
+      <div class="py-script-header">
+        <div>
+          <h3 class="py-script-title">3. <code>batch_grading_harness.py</code> — Batch Rubric &amp; Concept Grading Harness</h3>
+          <p class="py-script-desc">Scores batches of responses deterministically against required terms and computes aggregate average scores.</p>
+        </div>
+        <div class="btn-group">
+          <button class="btn" data-toggle-py="py-grading">Show Code</button>
+          <button class="btn secondary" data-copy-py="code-grading">Copy</button>
+        </div>
+      </div>
+      <div class="py-code-panel" id="py-grading">
+        <pre><code id="code-grading">from dataclasses import asdict, dataclass
+import json
+import time
+from typing import Callable, Optional
+
+
+@dataclass
+class SubmissionRecord:
+    submission_id: str
+    response_text: str
+
+
+@dataclass
+class GradedItem:
+    submission_id: str
+    passed_required_terms: list[str]
+    missing_required_terms: list[str]
+    score: float
+    feedback: str
+
+
+@dataclass
+class BatchGradingResult:
+    total_submissions: int
+    average_score: float
+    items: list[GradedItem]
+    duration_ms: float
+
+
+def deterministic_rubric_scorer(
+    response_text: str,
+    required_terms: list[str],
+    max_points: float = 10.0,
+) -&gt; tuple[float, list[str], list[str]]:
+    """Scores a response deterministically based on presence of required concept terms."""
+    normalized = response_text.lower()
+    passed = [t for t in required_terms if t.lower() in normalized]
+    missing = [t for t in required_terms if t.lower() not in normalized]
+    if not required_terms:
+        return max_points, [], []
+    score = round((len(passed) / len(required_terms)) * max_points, 2)
+    return score, passed, missing
+
+
+class BatchGradingHarness:
+    """Harness for grading batches of responses with deterministic checks plus optional feedback hooks."""
+
+    def __init__(
+        self,
+        required_terms: list[str],
+        max_points: float = 10.0,
+        feedback_fn: Optional[Callable[[str, list[str], float], str]] = None,
+    ) -> None:
+        self.required_terms = required_terms
+        self.max_points = max_points
+        self.feedback_fn = feedback_fn
+
+    def run(self, submissions: list[SubmissionRecord]) -&gt; BatchGradingResult:
+        start = time.perf_counter()
+        graded: list[GradedItem] = []
+
+        for sub in submissions:
+            if not sub.submission_id.strip():
+                raise ValueError("Each submission must have a non-empty submission_id.")
+            score, passed, missing = deterministic_rubric_scorer(
+                sub.response_text,
+                required_terms=self.required_terms,
+                max_points=self.max_points,
+            )
+            if self.feedback_fn:
+                feedback = self.feedback_fn(sub.response_text, missing, score)
+            else:
+                feedback = (
+                    "All required concepts covered."
+                    if not missing
+                    else f"Missing terms: {', '.join(missing)}"
+                )
+
+            graded.append(
+                GradedItem(
+                    submission_id=sub.submission_id,
+                    passed_required_terms=passed,
+                    missing_required_terms=missing,
+                    score=score,
+                    feedback=feedback,
+                )
+            )
+
+        avg_score = (
+            round(sum(item.score for item in graded) / len(graded), 2)
+            if graded
+            else 0.0
+        )
+        elapsed_ms = (time.perf_counter() - start) * 1000
+
+        return BatchGradingResult(
+            total_submissions=len(graded),
+            average_score=avg_score,
+            items=graded,
+            duration_ms=round(elapsed_ms, 2),
+        )</code></pre>
+      </div>
+    </div>
+  </section>
 </main>
 
 <script>
@@ -1017,6 +1118,47 @@ class BatchGradingHarness:
       document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
       btn.classList.add("active");
       document.getElementById(btn.dataset.tab).classList.add("active");
+    });
+  });
+
+  // --- PYTHON CODE SHOW/HIDE & COPY ---
+  function setPyPanelState(panelId, show) {
+    const panel = document.getElementById(panelId);
+    const btn = document.querySelector(`[data-toggle-py="${panelId}"]`);
+    if (!panel || !btn) return;
+    panel.classList.toggle("visible", show);
+    btn.textContent = show ? "Hide Code" : "Show Code";
+  }
+
+  document.querySelectorAll("[data-toggle-py]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const panelId = btn.dataset.togglePy;
+      const panel = document.getElementById(panelId);
+      const nextShow = !panel.classList.contains("visible");
+      setPyPanelState(panelId, nextShow);
+    });
+  });
+
+  document.getElementById("btnShowAllPy").addEventListener("click", () => {
+    document.querySelectorAll(".py-code-panel").forEach(p => setPyPanelState(p.id, true));
+  });
+
+  document.getElementById("btnHideAllPy").addEventListener("click", () => {
+    document.querySelectorAll(".py-code-panel").forEach(p => setPyPanelState(p.id, false));
+  });
+
+  document.querySelectorAll("[data-copy-py]").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const codeEl = document.getElementById(btn.dataset.copyPy);
+      if (!codeEl) return;
+      const original = btn.textContent;
+      try {
+        await navigator.clipboard.writeText(codeEl.textContent);
+        btn.textContent = "Copied!";
+      } catch {
+        btn.textContent = "Select Manually";
+      }
+      setTimeout(() => { btn.textContent = original; }, 1400);
     });
   });
 
