@@ -146,7 +146,7 @@
       font-size: 0.88rem;
       line-height: 1.5;
       color: #e2e8f0;
-      margin: 0;
+      margin: 0.5rem 0 1rem;
     }
 
     code {
@@ -344,6 +344,10 @@
       display: block;
     }
 
+    .py-code-panel pre {
+      margin: 0;
+    }
+
     .q-card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -504,6 +508,69 @@
         <li><strong>Download a model:</strong> Run <code>ollama pull llama3.2</code> (downloads the default 3B model, ~2.0 GB).</li>
         <li><strong>Remove a model tag:</strong> Run <code>ollama rm qwen2.5-coder:7b</code>. Note that if two tags share the same model ID (e.g., <code>:latest</code> and <code>:7b</code>), removing one untags it while the other tag still points to the underlying weights.</li>
         <li><strong>Understand cold-start latency:</strong> Loading a 4.7 GB (7B) model into RAM/VRAM on a cold start can take ~30 seconds; subsequent warm runs or smaller 1B–3B models execute much faster.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>4. How to Use Harnesses in Practice</h2>
+      <p>Treat a harness as the <strong>entry point</strong> that validates inputs, runs deterministic logic first, and optionally calls a model or formatter—rather than calling an LLM directly from your app or script.</p>
+
+      <h3>Three Ways to Invoke a Harness</h3>
+      <div class="grid-2">
+        <div class="pill-box">
+          <strong>From the Command Line (CLI)</strong>
+          Run a script directly on a file (<code>python ollama-harness.py sample.txt --model qwen2.5-coder:latest</code>) for one-off checks or batch terminal tasks.
+        </div>
+        <div class="pill-box">
+          <strong>Imported in Python Code</strong>
+          Import <code>WordCountHarness</code>, <code>CsvAuditHarness</code>, or <code>BatchGradingHarness</code>, instantiate once, and call <code>.run(...)</code> inside pipelines or apps.
+        </div>
+      </div>
+
+      <h3>Standard 4-Step Usage Pattern</h3>
+      <ol>
+        <li><strong>Validate inputs first:</strong> Pass explicit file paths, column names, or structured records (<code>SubmissionRecord</code>) into <code>.run(...)</code> so missing files or bad schemas fail fast.</li>
+        <li><strong>Let deterministic tools compute exact values:</strong> Keep exact counts, statistics (<code>mean</code>, <code>std_dev</code>, z-score <code>outliers</code>), and rubric term matches in Python code.</li>
+        <li><strong>Attach a summarizer/narrator only when needed:</strong> Pass <code>summarizer_fn=None</code> (or omit optional LLM hooks) for fast offline runs, or supply a local Ollama / heuristic / API function when natural-language synthesis is desired.</li>
+        <li><strong>Consume the structured result:</strong> Read fields directly from the returned dataclass (<code>total_words</code>, <code>outliers</code>, <code>average_score</code>, <code>duration_ms</code>) instead of parsing free-form text.</li>
+      </ol>
+
+      <h3>Practical Python Usage Examples</h3>
+      <p><strong>1. Call <code>WordCountHarness</code> from another Python file (zero-LLM deterministic mode):</strong></p>
+      <pre><code>from word_count_harness import WordCountHarness
+
+harness = WordCountHarness(summarizer_fn=None)
+result = harness.run("sample.txt", top_n=10)
+
+print("Unique words:", result.unique_word_count)
+print("Top words:", result.word_counts)</code></pre>
+
+      <p><strong>2. Audit a CSV column and inspect flagged z-score outliers:</strong></p>
+      <pre><code>from csv_audit_harness import CsvAuditHarness
+
+auditor = CsvAuditHarness(z_threshold=2.0)
+report = auditor.run("scores.csv", column="exam_score")
+
+print("Mean:", report.mean, "Outliers:", report.outliers)</code></pre>
+
+      <p><strong>3. Grade a batch of short responses against required terms:</strong></p>
+      <pre><code>from batch_grading_harness import BatchGradingHarness, SubmissionRecord
+
+grader = BatchGradingHarness(
+    required_terms=["deterministic", "validation", "counter"],
+    max_points=10.0,
+)
+submissions = [
+    SubmissionRecord("s1", "A harness uses validation and a deterministic counter."),
+    SubmissionRecord("s2", "It only calls an LLM."),
+]
+batch_result = grader.run(submissions)
+print("Average score:", batch_result.average_score)</code></pre>
+
+      <h3>Tips for Smooth Daily Use</h3>
+      <ul>
+        <li><strong>Verify exact filenames:</strong> Run <code>ls</code> in PowerShell (or use Tab completion) to make sure module imports use underscores (<code>word_count_harness.py</code>) while CLI calls match the exact filename on disk.</li>
+        <li><strong>Check model readiness before LLM runs:</strong> Run <code>ollama list</code> to verify the model tag is downloaded, and expect a cold-start load delay on the first call to a larger model.</li>
       </ul>
     </div>
   </section>
@@ -1056,7 +1123,7 @@ class BatchGradingHarness:
         required_terms: list[str],
         max_points: float = 10.0,
         feedback_fn: Optional[Callable[[str, list[str], float], str]] = None,
-    ) -> None:
+    ) -&gt; None:
         self.required_terms = required_terms
         self.max_points = max_points
         self.feedback_fn = feedback_fn
