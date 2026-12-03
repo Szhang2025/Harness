@@ -1,0 +1,1009 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Harnesses, Local LLMs & Deterministic Tools — Interactive Tutorial & 50-Question Quiz</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #273549;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --green: #22c55e;
+      --red: #ef4444;
+      --amber: #f59e0b;
+      --code-bg: #0b1120;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+
+    header {
+      background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #0c4a6e 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 2.5rem 1.5rem 2rem;
+      text-align: center;
+    }
+
+    header h1 {
+      margin: 0 0 0.5rem;
+      font-size: clamp(1.6rem, 3vw, 2.4rem);
+      letter-spacing: -0.02em;
+    }
+
+    header p {
+      margin: 0 auto;
+      max-width: 760px;
+      color: var(--muted);
+      font-size: 1.05rem;
+    }
+
+    nav.tabs {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      padding: 0.75rem 1rem;
+      background: rgba(15, 23, 42, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    nav.tabs button {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 0.55rem 1.1rem;
+      border-radius: 999px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    nav.tabs button:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    nav.tabs button.active {
+      background: var(--accent);
+      color: #0f172a;
+      border-color: var(--accent);
+    }
+
+    main {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 4rem;
+    }
+
+    .section { display: none; }
+    .section.active { display: block; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+
+    h2 {
+      margin-top: 0;
+      color: var(--accent);
+      font-size: 1.45rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.5rem;
+    }
+
+    h3 {
+      color: #e2e8f0;
+      margin-top: 1.25rem;
+      margin-bottom: 0.5rem;
+      font-size: 1.15rem;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1rem;
+    }
+
+    .pill-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem 1.15rem;
+    }
+
+    .pill-box strong {
+      color: var(--accent);
+      display: block;
+      margin-bottom: 0.3rem;
+    }
+
+    pre {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem;
+      overflow-x: auto;
+      font-size: 0.88rem;
+      line-height: 1.5;
+      color: #e2e8f0;
+    }
+
+    code {
+      font-family: "Cascadia Code", "Fira Code", Consolas, monospace;
+      background: rgba(11, 17, 32, 0.75);
+      padding: 0.15rem 0.4rem;
+      border-radius: 5px;
+      font-size: 0.9em;
+      color: #7dd3fc;
+    }
+
+    pre code {
+      background: transparent;
+      padding: 0;
+      color: inherit;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      margin-top: 0.75rem;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 0.75rem 0.85rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      background: var(--surface-2);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    tr:hover td {
+      background: rgba(56, 189, 248, 0.05);
+    }
+
+    /* Vocabulary styles */
+    .vocab-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .vocab-controls input, .vocab-controls select {
+      background: var(--code-bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.6rem 0.9rem;
+      font-size: 0.95rem;
+    }
+
+    .vocab-controls input { flex: 1 1 260px; }
+
+    .vocab-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 1rem;
+    }
+
+    .vocab-item {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem;
+    }
+
+    .vocab-item .tag {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 0.15rem 0.55rem;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+      margin-bottom: 0.4rem;
+    }
+
+    .vocab-item h4 {
+      margin: 0.2rem 0 0.4rem;
+      font-size: 1.05rem;
+      color: #fff;
+    }
+
+    .vocab-item p {
+      margin: 0;
+      font-size: 0.92rem;
+      color: #cbd5e1;
+    }
+
+    /* Quiz styles */
+    .quiz-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem 1.25rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .quiz-stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1.25rem;
+      font-weight: 600;
+    }
+
+    .quiz-stats span { color: var(--accent); }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .btn {
+      background: var(--accent);
+      color: #0f172a;
+      border: none;
+      border-radius: 8px;
+      padding: 0.55rem 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+
+    .btn.secondary {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn:hover { opacity: 0.92; }
+
+    .q-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      margin-bottom: 1rem;
+    }
+
+    .q-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 0.6rem;
+    }
+
+    .q-num {
+      font-weight: 700;
+      color: var(--accent);
+      font-size: 0.9rem;
+    }
+
+    .q-cat {
+      font-size: 0.78rem;
+      color: var(--muted);
+      background: var(--surface-2);
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+    }
+
+    .q-text {
+      font-weight: 600;
+      font-size: 1.02rem;
+      margin-bottom: 0.85rem;
+    }
+
+    .options {
+      display: grid;
+      gap: 0.5rem;
+    }
+
+    .opt-btn {
+      text-align: left;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.65rem 0.9rem;
+      cursor: pointer;
+      font-size: 0.94rem;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .opt-btn:hover:not(:disabled) {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.08);
+    }
+
+    .opt-btn.correct {
+      border-color: var(--green);
+      background: rgba(34, 197, 94, 0.18);
+      color: #dcfce7;
+      font-weight: 600;
+    }
+
+    .opt-btn.wrong {
+      border-color: var(--red);
+      background: rgba(239, 68, 68, 0.18);
+      color: #fee2e2;
+    }
+
+    .opt-btn:disabled { cursor: default; }
+
+    .feedback {
+      margin-top: 0.75rem;
+      padding: 0.7rem 0.9rem;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      display: none;
+    }
+
+    .feedback.show { display: block; }
+    .feedback.ok {
+      background: rgba(34, 197, 94, 0.12);
+      border-left: 4px solid var(--green);
+      color: #bbf7d0;
+    }
+    .feedback.bad {
+      background: rgba(239, 68, 68, 0.12);
+      border-left: 4px solid var(--red);
+      color: #fecaca;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Building AI Harnesses with Deterministic Tools &amp; Local LLMs</h1>
+  <p>A complete summary of AI harness design, exact Python word-counting pipelines, zero-API-key execution with Ollama, model sizing &amp; cloud comparisons, core vocabulary, and a 50-question mastery quiz.</p>
+</header>
+
+<nav class="tabs" aria-label="Tutorial Sections">
+  <button class="active" data-tab="tutorial">1. Core Tutorial &amp; Code</button>
+  <button data-tab="models">2. Ollama &amp; Model Comparison</button>
+  <button data-tab="vocabulary">3. Vocabulary Glossary (24 Terms)</button>
+  <button data-tab="quiz">4. Interactive Quiz (50 Questions)</button>
+</nav>
+
+<main>
+  <!-- SECTION 1: TUTORIAL -->
+  <section id="tutorial" class="section active">
+    <div class="card">
+      <h2>1. What Is an AI Harness?</h2>
+      <p>An <strong>AI harness</strong> is the structured software wrapper around a language model and deterministic tools. Instead of sending a single raw prompt and hoping for a reliable answer, a harness enforces engineering discipline across four stages:</p>
+      <div class="grid-2">
+        <div class="pill-box">
+          <strong>1. Input Validation &amp; Context Loading</strong>
+          Checks paths, verifies files exist (<code>Path.exists()</code>, <code>Path.is_file()</code>), and normalizes inputs before execution begins.
+        </div>
+        <div class="pill-box">
+          <strong>2. Deterministic Tool Execution</strong>
+          Delegates exact math, regex parsing, and counting to Python code so the LLM never guesses or hallucinates numbers.
+        </div>
+        <div class="pill-box">
+          <strong>3. Pluggable Model Synthesis</strong>
+          Passes verified structured data (such as top word frequencies) to an optional local LLM, cloud API, or offline heuristic summarizer.
+        </div>
+        <div class="pill-box">
+          <strong>4. Telemetry &amp; Structured Output</strong>
+          Records execution latency (<code>duration_ms</code>), metadata, and typed dataclasses (<code>HarnessResult</code>) for logging and testing.
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>2. Step-by-Step Implementation (Zero API Key)</h2>
+      <p>You can run a complete AI harness locally with <strong>zero cloud API keys</strong> in three ways:</p>
+      <ul>
+        <li><strong>Pure Deterministic Mode (<code>summarizer_fn=None</code>):</strong> Fastest, 100% offline, zero model overhead.</li>
+        <li><strong>Local Heuristic Summarizer:</strong> Filters common English <em>stop words</em> (<code>the</code>, <code>and</code>, <code>is</code>) in Python to highlight top content words offline.</li>
+        <li><strong>Local Open-Weight LLM via Ollama:</strong> Sends verified counts to <code>http://localhost:11434/api/chat</code> on your own machine.</li>
+      </ul>
+
+      <h3>Complete Local Ollama Harness (<code>ollama-harness.py</code>)</h3>
+      <pre><code>import argparse
+from collections import Counter
+from dataclasses import asdict, dataclass
+import json
+from pathlib import Path
+import re
+import time
+from typing import Callable, Optional
+from urllib import error, request
+
+
+@dataclass
+class HarnessResult:
+    file_path: str
+    total_words: int
+    unique_word_count: int
+    word_counts: dict[str, int]
+    duration_ms: float
+    model: str
+    llm_summary: Optional[str] = None
+
+
+def count_words_in_file(file_path: Path) -> Counter[str]:
+    """Deterministic tool that reads a text file and counts normalized words."""
+    text = file_path.read_text(encoding="utf-8")
+    words = re.findall(r"[a-z0-9']+", text.lower())
+    return Counter(words)
+
+
+def make_ollama_summarizer(
+    model: str = "llama3.2",
+    base_url: str = "http://localhost:11434/api/chat",
+    timeout_s: int = 60,
+    max_words_to_send: int = 50,
+) -> Callable[[dict[str, int]], str]:
+    """Creates a local Ollama summarizer function (no API key needed)."""
+
+    def summarize(word_counts: dict[str, int]) -> str:
+        trimmed_counts = dict(list(word_counts.items())[:max_words_to_send])
+        payload = {
+            "model": model,
+            "stream": False,
+            "options": {"temperature": 0},
+            "messages": [
+                {
+                    "role": "system",
+                    "content": (
+                        "You are a concise analyst. Summarize the provided word-frequency "
+                        "dictionary in 2-3 sentences. Do not change or invent any numbers."
+                    ),
+                },
+                {
+                    "role": "user",
+                    "content": f"Word frequencies:\n{json.dumps(trimmed_counts)}",
+                },
+            ],
+        }
+        req = request.Request(
+            base_url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with request.urlopen(req, timeout=timeout_s) as resp:
+                body = json.loads(resp.read().decode("utf-8"))
+        except error.URLError as exc:
+            raise ConnectionError(
+                f"Could not reach Ollama at {base_url}. Make sure Ollama is running."
+            ) from exc
+        return body["message"]["content"].strip()
+
+    return summarize
+
+
+class WordCountHarness:
+    def __init__(
+        self,
+        model: str = "llama3.2",
+        counter_fn: Callable[[Path], Counter[str]] = count_words_in_file,
+        summarizer_fn: Optional[Callable[[dict[str, int]], str]] = None,
+    ) -> None:
+        self.model = model
+        self.counter_fn = counter_fn
+        self.summarizer_fn = summarizer_fn or make_ollama_summarizer(model=model)
+
+    def _validate_file(self, raw_path: str) -> Path:
+        path = Path(raw_path).expanduser().resolve()
+        if not path.exists():
+            raise FileNotFoundError(f"File not found: {path}")
+        if not path.is_file():
+            raise ValueError(f"Expected a file, got a directory: {path}")
+        return path
+
+    def run(self, file_path: str, top_n: Optional[int] = None) -> HarnessResult:
+        start = time.perf_counter()
+        validated_path = self._validate_file(file_path)
+        counts = self.counter_fn(validated_path)
+        sorted_items = sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+        if top_n is not None:
+            sorted_items = sorted_items[:top_n]
+        word_counts = dict(sorted_items)
+        summary = self.summarizer_fn(word_counts) if self.summarizer_fn else None
+        elapsed_ms = (time.perf_counter() - start) * 1000
+        return HarnessResult(
+            file_path=str(validated_path),
+            total_words=sum(counts.values()),
+            unique_word_count=len(counts),
+            word_counts=word_counts,
+            duration_ms=round(elapsed_ms, 2),
+            model=self.model,
+            llm_summary=summary,
+        )</code></pre>
+    </div>
+
+    <div class="card">
+      <h2>3. Essential CLI Commands &amp; Troubleshooting</h2>
+      <ul>
+        <li><strong>Match exact filenames:</strong> In PowerShell, <code>word-harness.py</code> (hyphen) and <code>word_harness.py</code> (underscore) are distinct filenames. Use <code>ls</code> or Tab completion to avoid <code>[Errno 2] No such file or directory</code>.</li>
+        <li><strong>Check installed local models:</strong> Run <code>ollama list</code> to see downloaded tags, model IDs, and disk sizes.</li>
+        <li><strong>Download a model:</strong> Run <code>ollama pull llama3.2</code> (downloads the default 3B model, ~2.0 GB).</li>
+        <li><strong>Remove a model tag:</strong> Run <code>ollama rm qwen2.5-coder:7b</code>. Note that if two tags share the same model ID (e.g., <code>:latest</code> and <code>:7b</code>), removing one untags it while the other tag still points to the underlying weights.</li>
+        <li><strong>Understand cold-start latency:</strong> Loading a 4.7 GB (7B) model into RAM/VRAM on a cold start can take ~30 seconds; subsequent warm runs or smaller 1B–3B models execute much faster.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- SECTION 2: MODELS -->
+  <section id="models" class="section">
+    <div class="card">
+      <h2>Local Open-Weight Models (Ollama)</h2>
+      <p>Local models run privately on your own hardware with zero per-token fees. Disk size and RAM/VRAM requirements reflect standard 4-bit quantized weights.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Ollama Tag</th>
+              <th>Provider</th>
+              <th>Parameters</th>
+              <th>Disk Size</th>
+              <th>Approx. RAM / VRAM</th>
+              <th>Context Window</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>llama3.2:1b</code></td>
+              <td>Meta</td>
+              <td>1 Billion</td>
+              <td>1.3 GB</td>
+              <td>~2.0–2.5 GB</td>
+              <td>128K tokens</td>
+            </tr>
+            <tr>
+              <td><code>llama3.2</code> (<code>:3b</code> / <code>:latest</code>)</td>
+              <td>Meta</td>
+              <td>3 Billion</td>
+              <td>2.0 GB</td>
+              <td>~3.0–4.0 GB</td>
+              <td>128K tokens</td>
+            </tr>
+            <tr>
+              <td><code>qwen3:4b</code></td>
+              <td>Alibaba</td>
+              <td>4 Billion</td>
+              <td>2.5 GB</td>
+              <td>~3.5–4.5 GB</td>
+              <td>256K tokens</td>
+            </tr>
+            <tr>
+              <td><code>gemma3:4b</code></td>
+              <td>Google</td>
+              <td>4 Billion</td>
+              <td>~3.3 GB</td>
+              <td>~4.5–6.0 GB</td>
+              <td>128K tokens</td>
+            </tr>
+            <tr>
+              <td><code>qwen2.5-coder:7b</code> (<code>:latest</code>)</td>
+              <td>Alibaba</td>
+              <td>7 Billion (7.61B)</td>
+              <td>4.7 GB</td>
+              <td>~6.0–8.0 GB</td>
+              <td>128K tokens</td>
+            </tr>
+            <tr>
+              <td><code>deepseek-r1:8b</code></td>
+              <td>DeepSeek</td>
+              <td>8 Billion</td>
+              <td>5.2 GB</td>
+              <td>~6.5–8.5 GB</td>
+              <td>128K tokens</td>
+            </tr>
+            <tr>
+              <td><code>qwen3:8b</code> (<code>:latest</code>)</td>
+              <td>Alibaba</td>
+              <td>8 Billion</td>
+              <td>5.2 GB</td>
+              <td>~6.5–8.5 GB</td>
+              <td>40K tokens</td>
+            </tr>
+            <tr>
+              <td><code>gemma4:12b</code></td>
+              <td>Google</td>
+              <td>12 Billion</td>
+              <td>~7.7–8.0 GB</td>
+              <td>~9.5–12.0 GB</td>
+              <td>256K tokens</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Cloud Proprietary Models (OpenAI &amp; Anthropic Claude)</h2>
+      <p>Cloud frontier models require an API key and internet access, use zero local RAM/VRAM, and keep exact parameter counts undisclosed.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Model / API ID</th>
+              <th>Provider</th>
+              <th>Tier / Parameters</th>
+              <th>Local Hardware</th>
+              <th>API Pricing (In / Out per 1M)</th>
+              <th>Context Window</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>gpt-6-luna</code> (GPT-6 Luna)</td>
+              <td>OpenAI</td>
+              <td>Undisclosed (Small tier)</td>
+              <td>0 local RAM (Cloud)</td>
+              <td>$0.10 / $0.50</td>
+              <td>1.05M tokens</td>
+            </tr>
+            <tr>
+              <td><code>gpt-6.1-terra</code> (GPT-6.1 Terra)</td>
+              <td>OpenAI</td>
+              <td>Undisclosed (Fast mid-tier)</td>
+              <td>0 local RAM (Cloud)</td>
+              <td>$1.00 / $5.00</td>
+              <td>1.05M tokens</td>
+            </tr>
+            <tr>
+              <td><code>gpt-6.2-sol</code> (GPT-6.2 Sol)</td>
+              <td>OpenAI</td>
+              <td>Undisclosed (Balanced tier)</td>
+              <td>0 local RAM (Cloud)</td>
+              <td>$2.00 / $10.00</td>
+              <td>1.05M tokens</td>
+            </tr>
+            <tr>
+              <td><code>gpt-6.2-astra</code> (GPT-6.2 Astra)</td>
+              <td>OpenAI</td>
+              <td>Undisclosed (Flagship tier)</td>
+              <td>0 local RAM (Cloud)</td>
+              <td>$8.00 / $40.00</td>
+              <td>1.05M tokens</td>
+            </tr>
+            <tr>
+              <td><code>claude-haiku-5-5</code> (Claude Haiku 5.5)</td>
+              <td>Anthropic</td>
+              <td>Undisclosed (Fast/small tier)</td>
+              <td>0 local RAM (Cloud)</td>
+              <td>$0.10 / $0.50</td>
+              <td>1M tokens</td>
+            </tr>
+            <tr>
+              <td><code>claude-sonnet-5-5</code> (Claude Sonnet 5.5)</td>
+              <td>Anthropic</td>
+              <td>Undisclosed (Balanced tier)</td>
+              <td>0 local RAM (Cloud)</td>
+              <td>$2.00 / $10.00</td>
+              <td>1M tokens</td>
+            </tr>
+            <tr>
+              <td><code>claude-opus-5-5</code> (Claude Opus 5.5)</td>
+              <td>Anthropic</td>
+              <td>Undisclosed (Coding/agent tier)</td>
+              <td>0 local RAM (Cloud)</td>
+              <td>$4.00 / $20.00</td>
+              <td>1M tokens</td>
+            </tr>
+            <tr>
+              <td><code>claude-fable-5-2</code> (Claude Fable 5.2)</td>
+              <td>Anthropic</td>
+              <td>Undisclosed (Flagship reasoning)</td>
+              <td>0 local RAM (Cloud)</td>
+              <td>$8.00 / $40.00</td>
+              <td>1M tokens</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Qwen Parameter Scaling Across Generations</h2>
+      <p>The Qwen family spans from compact edge models to trillion-parameter Mixture-of-Experts (MoE) architectures:</p>
+      <ul>
+        <li><strong>Qwen 2.5 / Qwen 2.5-Coder:</strong> Dense models in <code>0.5B</code>, <code>1.5B</code>, <code>3B</code>, <code>7B</code> (7.61B actual), <code>14B</code>, <code>32B</code>, and <code>72B</code>.</li>
+        <li><strong>Qwen 3:</strong> Dense models (<code>0.6B</code>–<code>32B</code>) plus sparse MoE models (<code>30B-A3B</code> and <code>235B-A22B</code>, where only 22B parameters activate per token).</li>
+        <li><strong>Qwen 3.5:</strong> Efficiency-focused lineup in <code>0.6B</code>, <code>1.7B</code>, <code>4B</code>, <code>8B</code>, and <code>27B</code>.</li>
+        <li><strong>Qwen 3.8 / Qwen 4-Max:</strong> Frontier sparse MoE models reaching <strong>2.4 trillion</strong> total parameters.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- SECTION 3: VOCABULARY -->
+  <section id="vocabulary" class="section">
+    <div class="card">
+      <h2>Technical Vocabulary Glossary</h2>
+      <p>Search or filter key concepts from AI harness engineering, Python text processing, and local/cloud LLM deployment.</p>
+      <div class="vocab-controls">
+        <input type="text" id="vocabSearch" placeholder="Search terms or definitions (e.g., deterministic, MoE, Counter)..." />
+        <select id="vocabFilter">
+          <option value="ALL">All Categories (24)</option>
+          <option value="Harness Architecture">Harness Architecture</option>
+          <option value="Python & Text Processing">Python &amp; Text Processing</option>
+          <option value="Local LLMs & Ollama">Local LLMs &amp; Ollama</option>
+          <option value="Model Architecture & Scaling">Model Architecture &amp; Scaling</option>
+        </select>
+      </div>
+      <div class="vocab-grid" id="vocabGrid"></div>
+    </div>
+  </section>
+
+  <!-- SECTION 4: QUIZ -->
+  <section id="quiz" class="section">
+    <div class="quiz-bar">
+      <div class="quiz-stats">
+        <div>Answered: <span id="statAnswered">0</span> / 50</div>
+        <div>Score: <span id="statScore">0</span></div>
+        <div>Accuracy: <span id="statAcc">0%</span></div>
+      </div>
+      <div class="btn-group">
+        <button class="btn secondary" id="btnShuffle">Shuffle Questions &amp; Choices</button>
+        <button class="btn secondary" id="btnReset">Reset Quiz</button>
+      </div>
+    </div>
+    <div id="quizContainer"></div>
+  </section>
+</main>
+
+<script>
+  // --- TAB NAVIGATION ---
+  document.querySelectorAll("nav.tabs button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("nav.tabs button").forEach(b => b.classList.remove("active"));
+      document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
+      btn.classList.add("active");
+      document.getElementById(btn.dataset.tab).classList.add("active");
+    });
+  });
+
+  // --- VOCABULARY DATA ---
+  const VOCABULARY = [
+    { term: "AI Harness", cat: "Harness Architecture", def: "The outer software runtime wrapping a model and tools to manage input validation, deterministic execution, retries, guardrails, and structured reporting." },
+    { term: "Deterministic Execution", cat: "Harness Architecture", def: "Computation that always produces the exact same output for a given input (such as regex word counting), avoiding LLM arithmetic hallucinations." },
+    { term: "Separation of Concerns", cat: "Harness Architecture", def: "Design principle dividing exact data processing (Python code) from natural-language synthesis or reasoning (the LLM)." },
+    { term: "Guardrails", cat: "Harness Architecture", def: "Validation rules and constraints—such as verifying file paths exist or capping payload sizes—that prevent unsafe or invalid inputs from reaching downstream steps." },
+    { term: "Telemetry", cat: "Harness Architecture", def: "Operational measurements collected during a harness run, such as execution duration in milliseconds (duration_ms), model name, and error states." },
+    { term: "Exponential Backoff", cat: "Harness Architecture", def: "Retry strategy that waits progressively longer intervals (e.g., 0.5s, 1.0s, 2.0s) between failed API calls to handle transient network or rate-limit errors." },
+    { term: "Dependency Injection", cat: "Harness Architecture", def: "Passing functions like counter_fn or summarizer_fn into WordCountHarness at initialization so real LLMs can be swapped with mocks or heuristics." },
+    { term: "Payload Capping", cat: "Harness Architecture", def: "Limiting the number of dictionary entries (e.g., top 50 words) sent to an LLM prompt to keep latency low and stay within context limits." },
+    { term: "collections.Counter", cat: "Python & Text Processing", def: "A Python dict subclass designed for tallying hashable objects such as normalized words in a document." },
+    { term: "Regular Expression (Regex)", cat: "Python & Text Processing", def: "Pattern-matching syntax (such as r\"[a-z0-9']+\") used in re.findall() to extract word tokens while stripping punctuation." },
+    { term: "Case Normalization", cat: "Python & Text Processing", def: "Converting text to a uniform case via .lower() so 'Clean' and 'clean' are counted as the same word." },
+    { term: "Stop Words", cat: "Python & Text Processing", def: "High-frequency structural words (like 'the', 'and', 'is', 'to') filtered out in heuristic summaries to spotlight meaningful content words." },
+    { term: "Dataclass (@dataclass)", cat: "Python & Text Processing", def: "Python decorator that automatically generates boilerplate methods (__init__, __repr__) for structured result containers like HarnessResult." },
+    { term: "pathlib.Path", cat: "Python & Text Processing", def: "Object-oriented filesystem path class used with .expanduser().resolve(), .exists(), and .is_file() for cross-platform file validation." },
+    { term: "argparse", cat: "Python & Text Processing", def: "Python standard-library module for building command-line interfaces with positional arguments and optional flags like --model and --top-n." },
+    { term: "Ollama", cat: "Local LLMs & Ollama", def: "Local model runner that serves open-weight LLMs over a local HTTP API (http://localhost:11434) without requiring cloud accounts or API keys." },
+    { term: "Localhost Endpoint", cat: "Local LLMs & Ollama", def: "Loopback network address (127.0.0.1 / localhost:11434/api/chat) allowing Python scripts to communicate with Ollama entirely on the user's own machine." },
+    { term: "Cold Start Latency", cat: "Local LLMs & Ollama", def: "Initial delay (often tens of seconds for 7B+ models) when Ollama loads multi-gigabyte model weights from disk into RAM or VRAM." },
+    { term: "Model Tag", cat: "Local LLMs & Ollama", def: "Version or size label appended after a colon in Ollama (such as :1b, :3b, :7b, or :latest) identifying a specific model variant." },
+    { term: "Temperature = 0", cat: "Local LLMs & Ollama", def: "Sampling setting that minimizes randomness so the LLM selects the highest-probability tokens for factual, consistent summaries." },
+    { term: "Parameters", cat: "Model Architecture & Scaling", def: "Learned numerical weights inside a neural network (measured in billions or trillions) that determine model capacity, memory footprint, and speed." },
+    { term: "Quantization (4-bit)", cat: "Model Architecture & Scaling", def: "Compression technique reducing weight precision (e.g., to 4 bits per parameter) so a 3B model fits in ~2.0 GB on disk and ~3–4 GB of RAM." },
+    { term: "Context Window", cat: "Model Architecture & Scaling", def: "Maximum number of tokens (e.g., 40K, 128K, 256K, or 1M+) a model can process in a single prompt and response cycle." },
+    { term: "Mixture-of-Experts (MoE)", cat: "Model Architecture & Scaling", def: "Sparse architecture (used in Qwen 3 235B-A22B and Qwen 4-Max) that routes each token through a small subset of active parameters for faster inference." }
+  ];
+
+  function renderVocab() {
+    const query = document.getElementById("vocabSearch").value.trim().toLowerCase();
+    const cat = document.getElementById("vocabFilter").value;
+    const grid = document.getElementById("vocabGrid");
+    const filtered = VOCABULARY.filter(item => {
+      const matchesCat = cat === "ALL" || item.cat === cat;
+      const matchesText = !query || item.term.toLowerCase().includes(query) || item.def.toLowerCase().includes(query);
+      return matchesCat && matchesText;
+    });
+    grid.innerHTML = filtered.map(item => `
+      <div class="vocab-item">
+        <span class="tag">${item.cat}</span>
+        <h4>${item.term}</h4>
+        <p>${item.def}</p>
+      </div>
+    `).join("");
+  }
+
+  document.getElementById("vocabSearch").addEventListener("input", renderVocab);
+  document.getElementById("vocabFilter").addEventListener("change", renderVocab);
+  renderVocab();
+
+  // --- 50-QUESTION QUIZ DATA ---
+  const RAW_QUESTIONS = [
+    // Category 1: AI Harness Architecture (1-12)
+    { cat: "Harness Architecture", q: "What is the primary role of an AI harness?", options: ["Wrapping models and deterministic tools with validation, execution routing, and structured reporting", "Training transformer weights from scratch on GPUs", "Replacing Python standard libraries with cloud-only SDKs", "Generating random prompts without checking inputs"], ans: 0, exp: "An AI harness wraps models and tools with input validation, execution control, error handling, and structured outputs." },
+    { cat: "Harness Architecture", q: "Why should deterministic Python code perform the word counting instead of an LLM?", options: ["LLMs are unreliable at exact arithmetic and token/word tallies", "Python cannot call HTTP endpoints", "LLMs cannot read JSON strings", "Deterministic code requires a paid API key"], ans: 0, exp: "LLMs predict tokens probabilistically and frequently miscount exact frequencies, whereas Python's Counter is 100% exact." },
+    { cat: "Harness Architecture", q: "In WordCountHarness, what happens if a nonexistent file path is passed to run()?", options: ["_validate_file raises FileNotFoundError before any counting or LLM call occurs", "The LLM invents sample text to summarize", "The harness silently returns an empty dictionary with 0 ms duration", "Ollama automatically downloads the missing file"], ans: 0, exp: "Failing fast during input validation prevents wasted compute and downstream errors." },
+    { cat: "Harness Architecture", q: "What does passing summarizer_fn=None into WordCountHarness accomplish?", options: ["Runs the harness purely deterministically with zero LLM or API overhead", "Crashes with a TypeError during initialization", "Forces the harness to call OpenAI's API", "Disables word counting completely"], ans: 0, exp: "Setting summarizer_fn=None skips the summarization step and returns exact deterministic word counts." },
+    { cat: "Harness Architecture", q: "Why does make_ollama_summarizer slice word_counts[:max_words_to_send]?", options: ["To cap prompt payload size so local model inference stays fast and within context limits", "To delete rare words from the user's original text file", "Because Python dictionaries can only hold 50 keys", "To sort words alphabetically"], ans: 0, exp: "Capping the dictionary sent to the model prevents context bloat and reduces latency on large files." },
+    { cat: "Harness Architecture", q: "What is the purpose of exponential backoff in a retry wrapper?", options: ["Waiting progressively longer delays between retries for transient network or rate-limit errors", "Compressing 7B models into 1B models", "Sorting words by descending frequency", "Encrypting local text files"], ans: 0, exp: "Exponential backoff (e.g., 0.5s, 1.0s, 2.0s) avoids hammering an overloaded endpoint during transient failures." },
+    { cat: "Harness Architecture", q: "Which field in HarnessResult measures end-to-end execution speed?", options: ["duration_ms", "unique_word_count", "total_words", "file_path"], ans: 0, exp: "duration_ms records elapsed wall-clock time using time.perf_counter()." },
+    { cat: "Harness Architecture", q: "Why is dependency injection (passing counter_fn and summarizer_fn) useful in WordCountHarness?", options: ["It lets you swap real LLMs with mock functions or heuristics during unit testing", "It eliminates the need for Python 3", "It automatically installs Ollama on Windows", "It doubles the context window of any model"], ans: 0, exp: "Injecting callables decouples orchestration from external services, making unit tests fast and network-free." },
+    { cat: "Harness Architecture", q: "What should the system prompt instruct the summarizer LLM regarding numbers?", options: ["Do not change or invent any numbers from the provided dictionary", "Round all word counts to the nearest ten", "Estimate total words without reading the dictionary", "Translate all keys into binary"], ans: 0, exp: "Grounding the model strictly to the verified dictionary prevents hallucinated statistics." },
+    { cat: "Harness Architecture", q: "What happens to total_words and unique_word_count when --top-n 5 is passed to run()?", options: ["They still reflect the full file, while word_counts is sliced to the top 5 entries", "Both are forced to equal 5", "Both are reset to 0", "The file on disk is truncated to 5 words"], ans: 0, exp: "counts is computed across the full file first; top_n only limits the returned word_counts mapping." },
+    { cat: "Harness Architecture", q: "Which error is raised if raw_path points to a directory rather than a file?", options: ["ValueError", "ZeroDivisionError", "KeyError", "ImportError"], ans: 0, exp: "_validate_file checks path.is_file() and raises ValueError when given a directory." },
+    { cat: "Harness Architecture", q: "Which standard-library modules power the offline ollama-harness.py script?", options: ["argparse, collections, dataclasses, json, pathlib, re, time, typing, urllib", "pandas, numpy, torch, transformers, fastapi", "requests, pydantic, langchain, openai, tiktoken", "flask, sqlalchemy, celery, redis"], ans: 0, exp: "The entire script uses only Python's built-in standard library with zero external pip dependencies." },
+
+    // Category 2: Python & Text Processing (13-24)
+    { cat: "Python & Text Processing", q: "What does re.findall(r\"[a-z0-9']+\", text.lower()) return?", options: ["A list of lowercased alphanumeric/apostrophe word tokens with punctuation stripped", "A dictionary mapping line numbers to character counts", "Only uppercase words in the file", "A tuple of file permissions"], ans: 0, exp: "text.lower() normalizes case, and the regex extracts contiguous letters, digits, and apostrophes." },
+    { cat: "Python & Text Processing", q: "How does sorted(counts.items(), key=lambda item: (-item[1], item[0])) order words?", options: ["By descending frequency first, then alphabetically for ties", "Alphabetically first, then by ascending frequency", "By word length from longest to shortest", "In random order on every run"], ans: 0, exp: "-item[1] sorts highest counts first, and item[0] breaks ties alphabetically for deterministic ordering." },
+    { cat: "Python & Text Processing", q: "In sample.txt ('Python harnesses keep code clean. Clean code is easy to test, and easy to reuse.'), what are total_words and unique_word_count?", options: ["15 total words and 11 unique words", "11 total words and 15 unique words", "15 total words and 15 unique words", "12 total words and 10 unique words"], ans: 0, exp: "Four words ('clean', 'code', 'easy', 'to') appear twice (8 tokens) plus 7 single-occurrence words = 15 total and 11 unique." },
+    { cat: "Python & Text Processing", q: "Why did running `python word_harness.py sample.txt` fail with `[Errno 2] No such file or directory`?", options: ["The saved file was named word-harness.py (with a hyphen), not word_harness.py (underscore)", "Python 3.12 does not support .txt files", "sample.txt was empty", "Ollama was not running"], ans: 0, exp: "Filenames must match exact characters; hyphens and underscores are distinct on Windows and Unix." },
+    { cat: "Python & Text Processing", q: "What is the role of stop words in local_heuristic_summarizer?", options: ["Common words like 'the', 'and', and 'is' are filtered out so content words rise to the top", "They stop the Python interpreter when a file is too large", "They encrypt sensitive words in JSON output", "They force Ollama to stop generating after one token"], ans: 0, exp: "Filtering high-frequency function words highlights meaningful topic words without an LLM." },
+    { cat: "Python & Text Processing", q: "What does Path(raw_path).expanduser().resolve() do?", options: ["Expands '~' home shortcuts and converts the path into an absolute canonical path", "Deletes temporary files in the folder", "Compresses the text file into a .zip archive", "Downloads a file from GitHub"], ans: 0, exp: "expanduser().resolve() normalizes relative paths and user-directory shortcuts into a full path." },
+    { cat: "Python & Text Processing", q: "Why is time.perf_counter() preferred over time.time() for measuring duration_ms?", options: ["It provides a high-resolution monotonic clock unaffected by system clock adjustments", "It automatically formats output as JSON", "It pauses CPU execution while Ollama loads", "It measures GPU temperature"], ans: 0, exp: "time.perf_counter() is Python's standard high-precision timer for benchmarking short intervals." },
+    { cat: "Python & Text Processing", q: "What does json.dumps(asdict(result), indent=2) do?", options: ["Converts the HarnessResult dataclass into a formatted, human-readable JSON string", "Writes binary weights to disk", "Sends an email via Gmail", "Parses command-line flags"], ans: 0, exp: "asdict() turns a dataclass into a plain dict, and json.dumps(..., indent=2) pretty-prints it." },
+    { cat: "Python & Text Processing", q: "Which Python library is used in ollama-harness.py to send HTTP POST requests without pip installs?", options: ["urllib.request", "httpx", "aiohttp", "boto3"], ans: 0, exp: "urllib.request is built into Python's standard library and handles HTTP POST requests cleanly." },
+    { cat: "Python & Text Processing", q: "How does `ren word-harness.py word_harness.py` behave in PowerShell?", options: ["Renames the file from a hyphenated name to an underscored name in the current directory", "Deletes both files permanently", "Downloads Python 3.12", "Starts the Ollama background service"], ans: 0, exp: "ren (Rename-Item) renames a file in place in Windows Command Prompt and PowerShell." },
+    { cat: "Python & Text Processing", q: "What happens if an input file contains 'Apple', 'apple', and 'apple.'?", options: ["All three normalize to 'apple' with a count of 3", "They are counted as three separate keys", "The period causes a SyntaxError", "Only capitalized words are counted"], ans: 0, exp: "Lowercasing plus regex tokenization strips trailing punctuation and merges case variants." },
+    { cat: "Python & Text Processing", q: "In argparse, how do you pass a custom model name when running ollama-harness.py?", options: ["python ollama-harness.py sample.txt --model qwen2.5-coder:latest", "python ollama-harness.py --file sample.txt --api-key qwen", "ollama run sample.txt --python", "python sample.txt --ollama-harness"], ans: 0, exp: "file_path is positional, and --model is an optional flag specifying the Ollama model tag." },
+
+    // Category 3: Ollama & Local Execution (25-37)
+    { cat: "Local LLMs & Ollama", q: "Which command lists all models currently downloaded on your machine in Ollama?", options: ["ollama list", "ollama status", "ollama models --all", "python -m ollama"], ans: 0, exp: "ollama list displays the NAME, ID, SIZE, and MODIFIED timestamp for each local model." },
+    { cat: "Local LLMs & Ollama", q: "What URL does Ollama's local chat API listen on by default?", options: ["http://localhost:11434/api/chat", "https://api.openai.com/v1/chat/completions", "http://127.0.0.1:8080/v1/models", "http://localhost:3000/ollama"], ans: 0, exp: "Ollama serves its local REST API on port 11434 at /api/chat." },
+    { cat: "Local LLMs & Ollama", q: "Do you need an API key or internet connection to run Ollama once a model is pulled?", options: ["No—inference runs 100% locally on your own hardware", "Yes, an OpenAI API key is still required", "Yes, Ollama charges per token over HTTPS", "Only when using files larger than 1 KB"], ans: 0, exp: "Once weights are pulled locally, Ollama runs completely offline with zero API keys." },
+    { cat: "Local LLMs & Ollama", q: "Which command downloads the default 3B Llama 3.2 model in Ollama?", options: ["ollama pull llama3.2", "ollama install ollama3.2", "pip install llama3.2", "ollama fetch llama-3.2-cloud"], ans: 0, exp: "The model family is named llama3.2 (not ollama3.2), and `ollama pull llama3.2` fetches the default 3B tag." },
+    { cat: "Local LLMs & Ollama", q: "What happened when `ollama list` showed both `qwen2.5-coder:latest` and `qwen2.5-coder:7b` with the exact same ID (`dae161e27b0e`)?", options: ["Both tags point to the same 4.7 GB model weights on disk; removing one tag untags it while the other remains", "The model was downloaded twice, using 9.4 GB of disk space", "One of the tags is corrupted", "qwen2.5-coder:7b is a cloud-only alias"], ans: 0, exp: "Identical model IDs indicate two tags referencing the exact same underlying weight blob." },
+    { cat: "Local LLMs & Ollama", q: "Which command removes `qwen2.5-coder:7b` in Ollama?", options: ["ollama rm qwen2.5-coder:7b", "ollama uninstall qwen2.5-coder:7b", "del qwen2.5-coder:7b", "ollama purge --all"], ans: 0, exp: "ollama rm <model:tag> deletes or untags the specified local model." },
+    { cat: "Local LLMs & Ollama", q: "Why did the first run with `qwen2.5-coder:latest` take ~32 seconds (`31999.93 ms`)?", options: ["Cold-start loading of a 4.7 GB (7B) model into memory plus CPU/GPU text generation", "Counting 15 words in Python took 31.9 seconds", "Ollama downloaded 50 GB of updates during the run", "The JSON printer slept for 30 seconds"], ans: 0, exp: "Python counted the file in under a millisecond; almost all ~32s was loading the 4.7 GB model and generating tokens." },
+    { cat: "Local LLMs & Ollama", q: "Why is a second Ollama run shortly after the first typically much faster?", options: ["Ollama keeps the loaded model warm in memory for a short window before unloading", "Python caches the LLM's future responses on disk", "The model automatically shrinks from 7B to 1B", "Ollama disables JSON formatting on repeat runs"], ans: 0, exp: "Keeping weights resident in RAM/VRAM avoids repeating the cold-start load penalty." },
+    { cat: "Local LLMs & Ollama", q: "What happens in make_ollama_summarizer if the Ollama server is not running?", options: ["urllib raises URLError, which is caught and re-raised as a clear ConnectionError", "It silently falls back to GPT-6.2 Astra", "It deletes sample.txt", "It hangs forever without any timeout"], ans: 0, exp: "The try/except error.URLError block catches connection failures and surfaces an actionable message." },
+    { cat: "Local LLMs & Ollama", q: "What does setting `\"stream\": False` in the Ollama payload do?", options: ["Returns the complete JSON response in a single HTTP payload instead of token-by-token chunks", "Disables network access completely", "Forces temperature to 1.0", "Deletes the model after responding"], ans: 0, exp: "stream: False lets urllib read one complete JSON object via resp.read()." },
+    { cat: "Local LLMs & Ollama", q: "Why is `\"options\": {\"temperature\": 0}` set in the Ollama request?", options: ["To make the summary deterministic and faithful to the input numbers", "To cool down the laptop CPU", "To limit output to 0 words", "To enable image generation"], ans: 0, exp: "Temperature 0 suppresses creative randomness so the model sticks strictly to the verified counts." },
+    { cat: "Local LLMs & Ollama", q: "Where does Ollama store downloaded model blobs on Windows by default?", options: ["C:\\Users\\<username>\\.ollama\\models", "C:\\Program Files\\Python312\\Lib", "C:\\Windows\\System32\\drivers", "C:\\Users\\<username>\\AppData\\Local\\Temp"], ans: 0, exp: "Ollama stores manifests and weight blobs under the user's .ollama\\models directory." },
+    { cat: "Local LLMs & Ollama", q: "Which command lets you interactively test `llama3.2` directly in your terminal?", options: ["ollama run llama3.2", "ollama compile llama3.2", "python llama3.2", "ollama serve --test"], ans: 0, exp: "ollama run <model> starts an interactive prompt session or runs a one-shot prompt." },
+
+    // Category 4: Model Sizes, Parameters & Comparisons (38-50)
+    { cat: "Model Comparison & Scaling", q: "What are the disk download size and parameter count of the default `llama3.2` (`:3b` / `:latest`) tag?", options: ["2.0 GB disk size and 3 billion parameters", "4.7 GB disk size and 7 billion parameters", "1.3 GB disk size and 1 billion parameters", "8.0 GB disk size and 12 billion parameters"], ans: 0, exp: "The default llama3.2 tag is the 3B model (~2.0 GB on disk, ~3.0–4.0 GB RAM/VRAM)." },
+    { cat: "Model Comparison & Scaling", q: "How large is `llama3.2:1b` on disk and in approximate RAM/VRAM?", options: ["1.3 GB on disk and ~2.0–2.5 GB RAM/VRAM", "5.2 GB on disk and ~6.5–8.5 GB RAM/VRAM", "0 GB on disk (cloud-only)", "12 GB on disk and 24 GB RAM"], ans: 0, exp: "llama3.2:1b is 1.3 GB on disk and fits comfortably in ~2.0–2.5 GB of memory." },
+    { cat: "Model Comparison & Scaling", q: "How many parameters does `qwen2.5-coder:latest` (`:7b`) have, and what is its Ollama disk size?", options: ["7 billion parameters (7.61B actual) and 4.7 GB disk size", "3 billion parameters and 2.0 GB disk size", "1 billion parameters and 1.3 GB disk size", "72 billion parameters and 40 GB disk size"], ans: 0, exp: "qwen2.5-coder:7b is 4.7 GB on disk and has 7.61B total parameters." },
+    { cat: "Model Comparison & Scaling", q: "Across all Qwen generations, what is the full range of parameter sizes?", options: ["From 0.5 billion up to 2.4 trillion parameters", "Only 7 billion parameters", "From 10 million to 500 million parameters", "Fixed at 3 billion and 8 billion parameters"], ans: 0, exp: "Qwen spans from 0.5B dense models up to 2.4T sparse MoE frontier models (Qwen 3.8 / Qwen 4-Max)." },
+    { cat: "Model Comparison & Scaling", q: "What does `235B-A22B` mean in Qwen 3's Mixture-of-Experts architecture?", options: ["235 billion total parameters, with 22 billion active parameters per token", "235 bytes of RAM and 22 billion context tokens", "235 models bundled into 22 GB", "235 billion output tokens per second"], ans: 0, exp: "Sparse MoE models store many expert weights (235B) while activating only a fraction (22B) per token." },
+    { cat: "Model Comparison & Scaling", q: "Which local Ollama model in our comparison table offers a 256K context window at 4B parameters?", options: ["qwen3:4b", "llama3.2:1b", "qwen3:8b", "deepseek-r1:8b"], ans: 0, exp: "qwen3:4b (2.5 GB) and gemma4:12b (~7.7–8.0 GB) support a 256K context window." },
+    { cat: "Model Comparison & Scaling", q: "What is the context window of `qwen3:8b` in Ollama?", options: ["40K tokens", "128K tokens", "1M tokens", "4K tokens"], ans: 0, exp: "qwen3:8b uses a 40K token context window, compared to 128K for llama3.2 and 256K for qwen3:4b." },
+    { cat: "Model Comparison & Scaling", q: "Which OpenAI and Anthropic cloud models share the lowest API pricing tier ($0.10 input / $0.50 output per 1M tokens)?", options: ["gpt-6-luna (GPT-6 Luna) and claude-haiku-5-5 (Claude Haiku 5.5)", "gpt-6.2-astra and claude-fable-5-2", "gpt-6.2-sol and claude-opus-5-5", "llama3.2:1b and qwen3:4b"], ans: 0, exp: "GPT-6 Luna and Claude Haiku 5.5 are the fast, small-tier cloud models at $0.10 / $0.50 per 1M tokens." },
+    { cat: "Model Comparison & Scaling", q: "How much local RAM/VRAM is consumed when running `claude-sonnet-5-5` or `gpt-6.2-sol` via API?", options: ["0 local RAM/VRAM—inference runs on vendor cloud servers", "8 GB of local VRAM", "16 GB of local RAM", "4.7 GB of local disk space"], ans: 0, exp: "Cloud API models run entirely on OpenAI or Anthropic infrastructure, requiring zero local GPU/VRAM." },
+    { cat: "Model Comparison & Scaling", q: "Do OpenAI and Anthropic publish exact parameter counts for GPT-6 and Claude 5.5 models?", options: ["No—exact parameter counts for their proprietary models are undisclosed", "Yes, they are printed in every API response header", "Yes, all of them are exactly 7B parameters", "Only for free-tier users"], ans: 0, exp: "Both vendors keep exact parameter counts undisclosed and differentiate models by capability tier and pricing." },
+    { cat: "Model Comparison & Scaling", q: "What is the context window of OpenAI's GPT-6 family (`gpt-6-luna` through `gpt-6.2-astra`)?", options: ["1.05M tokens", "128K tokens", "40K tokens", "32K tokens"], ans: 0, exp: "The GPT-6 models feature a 1.05M-token context window (with a surcharge above 272K input tokens)." },
+    { cat: "Model Comparison & Scaling", q: "How does Anthropic's long-context pricing differ from OpenAI's GPT-6 family on `Sonnet 5.5`, `Opus 5.5`, and `Fable 5.2`?", options: ["They bill at flat per-token rates across the entire 1M-token context window without a long-context surcharge", "They charge 10x more after 10K tokens", "They cap all prompts at 4K tokens", "They require local Ollama installation"], ans: 0, exp: "Claude Sonnet 5.5, Opus 5.5, and Fable 5.2 maintain flat per-token pricing across the full 1M context window." },
+    { cat: "Model Comparison & Scaling", q: "Which choice best fits a CPU-only laptop summarizing short word-frequency dictionaries offline?", options: ["A compact 1B–4B local model like llama3.2:1b, llama3.2:3b, or qwen3:4b (or pure deterministic mode)", "A 72B dense local model", "Downloading 10 different 12B models simultaneously", "Running an unquantized trillion-parameter MoE on CPU"], ans: 0, exp: "Small 1B–4B quantized models load quickly in 2–4.5 GB of RAM and easily summarize a short 50-word frequency dict." }
+  ];
+
+  let questions = [];
+  let answeredMap = {}; // index -> { chosenOriginalIdx, isCorrect }
+
+  function cloneAndOrderQuestions(shuffle) {
+    const base = RAW_QUESTIONS.map((q, idx) => {
+      const optionObjs = q.options.map((text, oIdx) => ({ text, isCorrect: oIdx === q.ans }));
+      if (shuffle) {
+        for (let i = optionObjs.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [optionObjs[i], optionObjs[j]] = [optionObjs[j], optionObjs[i]];
+        }
+      }
+      return {
+        id: idx + 1,
+        cat: q.cat,
+        q: q.q,
+        options: optionObjs,
+        exp: q.exp
+      };
+    });
+
+    if (shuffle) {
+      for (let i = base.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [base[i], base[j]] = [base[j], base[i]];
+      }
+    }
+    return base;
+  }
+
+  function updateStats() {
+    const answeredCount = Object.keys(answeredMap).length;
+    const score = Object.values(answeredMap).filter(v => v.isCorrect).length;
+    const acc = answeredCount === 0 ? 0 : Math.round((score / answeredCount) * 100);
+    document.getElementById("statAnswered").textContent = answeredCount;
+    document.getElementById("statScore").textContent = score;
+    document.getElementById("statAcc").textContent = acc + "%";
+  }
+
+  function renderQuiz() {
+    const container = document.getElementById("quizContainer");
+    const letters = ["A", "B", "C", "D"];
+    container.innerHTML = questions.map((item, qIdx) => {
+      const state = answeredMap[qIdx];
+      const optionsHtml = item.options.map((opt, oIdx) => {
+        let cls = "opt-btn";
+        let disabled = "";
+        if (state) {
+          disabled = "disabled";
+          if (opt.isCorrect) cls += " correct";
+          else if (state.chosenIdx === oIdx) cls += " wrong";
+        }
+        return `<button class="${cls}" ${disabled} onclick="selectAnswer(${qIdx}, ${oIdx})"><strong>${letters[oIdx]}.</strong> ${opt.text}</button>`;
+      }).join("");
+
+      const fbClass = state ? `feedback show ${state.isCorrect ? "ok" : "bad"}` : "feedback";
+      const fbText = state
+        ? `${state.isCorrect ? "Correct!" : "Incorrect."} ${item.exp}`
+        : "";
+
+      return `
+        <div class="q-card" id="qcard-${qIdx}">
+          <div class="q-header">
+            <span class="q-num">Question ${qIdx + 1} of ${questions.length}</span>
+            <span class="q-cat">${item.cat}</span>
+          </div>
+          <div class="q-text">${item.q}</div>
+          <div class="options">${optionsHtml}</div>
+          <div class="${fbClass}">${fbText}</div>
+        </div>
+      `;
+    }).join("");
+    updateStats();
+  }
+
+  window.selectAnswer = function(qIdx, oIdx) {
+    if (answeredMap[qIdx]) return;
+    const isCorrect = questions[qIdx].options[oIdx].isCorrect;
+    answeredMap[qIdx] = { chosenIdx: oIdx, isCorrect };
+    renderQuiz();
+  };
+
+  document.getElementById("btnShuffle").addEventListener("click", () => {
+    answeredMap = {};
+    questions = cloneAndOrderQuestions(true);
+    renderQuiz();
+  });
+
+  document.getElementById("btnReset").addEventListener("click", () => {
+    answeredMap = {};
+    questions = cloneAndOrderQuestions(false);
+    renderQuiz();
+  });
+
+  questions = cloneAndOrderQuestions(false);
+  renderQuiz();
+</script>
+</body>
+</html>
