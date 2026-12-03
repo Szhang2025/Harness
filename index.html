@@ -190,7 +190,6 @@
       background: rgba(56, 189, 248, 0.05);
     }
 
-    /* Vocabulary styles */
     .vocab-controls {
       display: flex;
       flex-wrap: wrap;
@@ -247,7 +246,6 @@
       color: #cbd5e1;
     }
 
-    /* Quiz styles */
     .quiz-bar {
       display: flex;
       flex-wrap: wrap;
@@ -427,6 +425,12 @@
           Records execution latency (<code>duration_ms</code>), metadata, and typed dataclasses (<code>HarnessResult</code>) for logging and testing.
         </div>
       </div>
+      <h3>Where Else AI Harnesses Shine</h3>
+      <ul>
+        <li><strong>Tabular data auditing &amp; outlier detection:</strong> Computing exact means, standard deviations, and z-scores before asking an LLM to explain anomalies.</li>
+        <li><strong>Batch grading &amp; rubric evaluation:</strong> Running deterministic keyword/concept checks across multiple responses with pluggable feedback hooks and aggregate averages.</li>
+        <li><strong>Schema validation &amp; retry loops:</strong> Checking types/constraints, retrying transient errors, and keeping runs reproducible.</li>
+      </ul>
     </div>
 
     <div class="card">
@@ -438,7 +442,7 @@
         <li><strong>Local Open-Weight LLM via Ollama:</strong> Sends verified counts to <code>http://localhost:11434/api/chat</code> on your own machine.</li>
       </ul>
 
-      <h3>Complete Local Ollama Harness (<code>ollama-harness.py</code>)</h3>
+      <h3>Situation A: Local Ollama Word-Count Harness (<code>ollama-harness.py</code>)</h3>
       <pre><code>import argparse
 from collections import Counter
 from dataclasses import asdict, dataclass
@@ -551,6 +555,225 @@ class WordCountHarness:
             duration_ms=round(elapsed_ms, 2),
             model=self.model,
             llm_summary=summary,
+        )</code></pre>
+
+      <h3>Situation B: CSV Data Audit &amp; Outlier Harness (<code>csv_audit_harness.py</code>)</h3>
+      <p>Useful when auditing tabular data: Python computes exact counts, missing values, mean, standard deviation, and z-score outliers first, then an optional <code>narrator_fn</code> explains the flagged rows.</p>
+      <pre><code>import csv
+from dataclasses import asdict, dataclass
+import json
+import math
+from pathlib import Path
+import time
+from typing import Callable, Optional
+
+
+@dataclass
+class CsvAuditResult:
+    file_path: str
+    column: str
+    row_count: int
+    valid_count: int
+    missing_count: int
+    mean: Optional[float]
+    std_dev: Optional[float]
+    outliers: list[dict[str, object]]
+    duration_ms: float
+    narrative: Optional[str] = None
+
+
+def audit_numeric_column(csv_path: Path, column: str, z_threshold: float = 2.0) -> dict[str, object]:
+    """Deterministically computes summary stats and flags z-score outliers in a CSV column."""
+    values: list[tuple[int, float]] = []
+    missing_count = 0
+
+    with csv_path.open(mode="r", encoding="utf-8", newline="") as f:
+        reader = csv.DictReader(f)
+        if not reader.fieldnames or column not in reader.fieldnames:
+            raise KeyError(f"Column '{column}' not found in {csv_path.name}")
+        for row_idx, row in enumerate(reader, start=1):
+            raw = (row.get(column) or "").strip()
+            if raw == "":
+                missing_count += 1
+                continue
+            try:
+                values.append((row_idx, float(raw)))
+            except ValueError:
+                missing_count += 1
+
+    valid_count = len(values)
+    if valid_count == 0:
+        return {
+            "row_count": missing_count,
+            "valid_count": 0,
+            "missing_count": missing_count,
+            "mean": None,
+            "std_dev": None,
+            "outliers": [],
+        }
+
+    nums = [v for _, v in values]
+    mean = sum(nums) / valid_count
+    variance = sum((x - mean) ** 2 for x in nums) / valid_count
+    std_dev = math.sqrt(variance)
+
+    outliers: list[dict[str, object]] = []
+    if std_dev > 0:
+        for row_idx, val in values:
+            z_score = (val - mean) / std_dev
+            if abs(z_score) &gt;= z_threshold:
+                outliers.append({
+                    "row": row_idx,
+                    "value": val,
+                    "z_score": round(z_score, 2),
+                })
+
+    return {
+        "row_count": valid_count + missing_count,
+        "valid_count": valid_count,
+        "missing_count": missing_count,
+        "mean": round(mean, 4),
+        "std_dev": round(std_dev, 4),
+        "outliers": outliers,
+    }
+
+
+class CsvAuditHarness:
+    """Harness for validating CSV inputs, computing exact stats/outliers, and summarizing findings."""
+
+    def __init__(
+        self,
+        z_threshold: float = 2.0,
+        narrator_fn: Optional[Callable[[dict[str, object]], str]] = None,
+    ) -> None:
+        self.z_threshold = z_threshold
+        self.narrator_fn = narrator_fn
+
+    def run(self, csv_path: str, column: str) -> CsvAuditResult:
+        start = time.perf_counter()
+        path = Path(csv_path).expanduser().resolve()
+        if not path.exists() or not path.is_file():
+            raise FileNotFoundError(f"CSV file not found: {path}")
+
+        stats = audit_numeric_column(path, column=column, z_threshold=self.z_threshold)
+        narrative = self.narrator_fn(stats) if self.narrator_fn else None
+        elapsed_ms = (time.perf_counter() - start) * 1000
+
+        return CsvAuditResult(
+            file_path=str(path),
+            column=column,
+            row_count=int(stats["row_count"]),
+            valid_count=int(stats["valid_count"]),
+            missing_count=int(stats["missing_count"]),
+            mean=stats["mean"],
+            std_dev=stats["std_dev"],
+            outliers=list(stats["outliers"]),
+            duration_ms=round(elapsed_ms, 2),
+            narrative=narrative,
+        )</code></pre>
+
+      <h3>Situation C: Batch Response Grading &amp; Rubric Harness (<code>batch_grading_harness.py</code>)</h3>
+      <p>Useful when evaluating multiple short answers or submissions: deterministic rubric checks compute exact concept coverage and scores first, while an optional <code>feedback_fn</code> formats constructive comments.</p>
+      <pre><code>from dataclasses import asdict, dataclass
+import json
+import time
+from typing import Callable, Optional
+
+
+@dataclass
+class SubmissionRecord:
+    submission_id: str
+    response_text: str
+
+
+@dataclass
+class GradedItem:
+    submission_id: str
+    passed_required_terms: list[str]
+    missing_required_terms: list[str]
+    score: float
+    feedback: str
+
+
+@dataclass
+class BatchGradingResult:
+    total_submissions: int
+    average_score: float
+    items: list[GradedItem]
+    duration_ms: float
+
+
+def deterministic_rubric_scorer(
+    response_text: str,
+    required_terms: list[str],
+    max_points: float = 10.0,
+) -&gt; tuple[float, list[str], list[str]]:
+    """Scores a response deterministically based on presence of required concept terms."""
+    normalized = response_text.lower()
+    passed = [t for t in required_terms if t.lower() in normalized]
+    missing = [t for t in required_terms if t.lower() not in normalized]
+    if not required_terms:
+        return max_points, [], []
+    score = round((len(passed) / len(required_terms)) * max_points, 2)
+    return score, passed, missing
+
+
+class BatchGradingHarness:
+    """Harness for grading batches of responses with deterministic checks plus optional feedback hooks."""
+
+    def __init__(
+        self,
+        required_terms: list[str],
+        max_points: float = 10.0,
+        feedback_fn: Optional[Callable[[str, list[str], float], str]] = None,
+    ) -&gt; None:
+        self.required_terms = required_terms
+        self.max_points = max_points
+        self.feedback_fn = feedback_fn
+
+    def run(self, submissions: list[SubmissionRecord]) -&gt; BatchGradingResult:
+        start = time.perf_counter()
+        graded: list[GradedItem] = []
+
+        for sub in submissions:
+            if not sub.submission_id.strip():
+                raise ValueError("Each submission must have a non-empty submission_id.")
+            score, passed, missing = deterministic_rubric_scorer(
+                sub.response_text,
+                required_terms=self.required_terms,
+                max_points=self.max_points,
+            )
+            if self.feedback_fn:
+                feedback = self.feedback_fn(sub.response_text, missing, score)
+            else:
+                feedback = (
+                    "All required concepts covered."
+                    if not missing
+                    else f"Missing terms: {', '.join(missing)}"
+                )
+
+            graded.append(
+                GradedItem(
+                    submission_id=sub.submission_id,
+                    passed_required_terms=passed,
+                    missing_required_terms=missing,
+                    score=score,
+                    feedback=feedback,
+                )
+            )
+
+        avg_score = (
+            round(sum(item.score for item in graded) / len(graded), 2)
+            if graded
+            else 0.0
+        )
+        elapsed_ms = (time.perf_counter() - start) * 1000
+
+        return BatchGradingResult(
+            total_submissions=len(graded),
+            average_score=avg_score,
+            items=graded,
+            duration_ms=round(elapsed_ms, 2),
         )</code></pre>
     </div>
 
@@ -849,7 +1072,6 @@ class WordCountHarness:
 
   // --- 50-QUESTION QUIZ DATA ---
   const RAW_QUESTIONS = [
-    // Category 1: AI Harness Architecture (1-12)
     { cat: "Harness Architecture", q: "What is the primary role of an AI harness?", options: ["Wrapping models and deterministic tools with validation, execution routing, and structured reporting", "Training transformer weights from scratch on GPUs", "Replacing Python standard libraries with cloud-only SDKs", "Generating random prompts without checking inputs"], ans: 0, exp: "An AI harness wraps models and tools with input validation, execution control, error handling, and structured outputs." },
     { cat: "Harness Architecture", q: "Why should deterministic Python code perform the word counting instead of an LLM?", options: ["LLMs are unreliable at exact arithmetic and token/word tallies", "Python cannot call HTTP endpoints", "LLMs cannot read JSON strings", "Deterministic code requires a paid API key"], ans: 0, exp: "LLMs predict tokens probabilistically and frequently miscount exact frequencies, whereas Python's Counter is 100% exact." },
     { cat: "Harness Architecture", q: "In WordCountHarness, what happens if a nonexistent file path is passed to run()?", options: ["_validate_file raises FileNotFoundError before any counting or LLM call occurs", "The LLM invents sample text to summarize", "The harness silently returns an empty dictionary with 0 ms duration", "Ollama automatically downloads the missing file"], ans: 0, exp: "Failing fast during input validation prevents wasted compute and downstream errors." },
@@ -863,7 +1085,6 @@ class WordCountHarness:
     { cat: "Harness Architecture", q: "Which error is raised if raw_path points to a directory rather than a file?", options: ["ValueError", "ZeroDivisionError", "KeyError", "ImportError"], ans: 0, exp: "_validate_file checks path.is_file() and raises ValueError when given a directory." },
     { cat: "Harness Architecture", q: "Which standard-library modules power the offline ollama-harness.py script?", options: ["argparse, collections, dataclasses, json, pathlib, re, time, typing, urllib", "pandas, numpy, torch, transformers, fastapi", "requests, pydantic, langchain, openai, tiktoken", "flask, sqlalchemy, celery, redis"], ans: 0, exp: "The entire script uses only Python's built-in standard library with zero external pip dependencies." },
 
-    // Category 2: Python & Text Processing (13-24)
     { cat: "Python & Text Processing", q: "What does re.findall(r\"[a-z0-9']+\", text.lower()) return?", options: ["A list of lowercased alphanumeric/apostrophe word tokens with punctuation stripped", "A dictionary mapping line numbers to character counts", "Only uppercase words in the file", "A tuple of file permissions"], ans: 0, exp: "text.lower() normalizes case, and the regex extracts contiguous letters, digits, and apostrophes." },
     { cat: "Python & Text Processing", q: "How does sorted(counts.items(), key=lambda item: (-item[1], item[0])) order words?", options: ["By descending frequency first, then alphabetically for ties", "Alphabetically first, then by ascending frequency", "By word length from longest to shortest", "In random order on every run"], ans: 0, exp: "-item[1] sorts highest counts first, and item[0] breaks ties alphabetically for deterministic ordering." },
     { cat: "Python & Text Processing", q: "In sample.txt ('Python harnesses keep code clean. Clean code is easy to test, and easy to reuse.'), what are total_words and unique_word_count?", options: ["15 total words and 11 unique words", "11 total words and 15 unique words", "15 total words and 15 unique words", "12 total words and 10 unique words"], ans: 0, exp: "Four words ('clean', 'code', 'easy', 'to') appear twice (8 tokens) plus 7 single-occurrence words = 15 total and 11 unique." },
@@ -877,7 +1098,6 @@ class WordCountHarness:
     { cat: "Python & Text Processing", q: "What happens if an input file contains 'Apple', 'apple', and 'apple.'?", options: ["All three normalize to 'apple' with a count of 3", "They are counted as three separate keys", "The period causes a SyntaxError", "Only capitalized words are counted"], ans: 0, exp: "Lowercasing plus regex tokenization strips trailing punctuation and merges case variants." },
     { cat: "Python & Text Processing", q: "In argparse, how do you pass a custom model name when running ollama-harness.py?", options: ["python ollama-harness.py sample.txt --model qwen2.5-coder:latest", "python ollama-harness.py --file sample.txt --api-key qwen", "ollama run sample.txt --python", "python sample.txt --ollama-harness"], ans: 0, exp: "file_path is positional, and --model is an optional flag specifying the Ollama model tag." },
 
-    // Category 3: Ollama & Local Execution (25-37)
     { cat: "Local LLMs & Ollama", q: "Which command lists all models currently downloaded on your machine in Ollama?", options: ["ollama list", "ollama status", "ollama models --all", "python -m ollama"], ans: 0, exp: "ollama list displays the NAME, ID, SIZE, and MODIFIED timestamp for each local model." },
     { cat: "Local LLMs & Ollama", q: "What URL does Ollama's local chat API listen on by default?", options: ["http://localhost:11434/api/chat", "https://api.openai.com/v1/chat/completions", "http://127.0.0.1:8080/v1/models", "http://localhost:3000/ollama"], ans: 0, exp: "Ollama serves its local REST API on port 11434 at /api/chat." },
     { cat: "Local LLMs & Ollama", q: "Do you need an API key or internet connection to run Ollama once a model is pulled?", options: ["No—inference runs 100% locally on your own hardware", "Yes, an OpenAI API key is still required", "Yes, Ollama charges per token over HTTPS", "Only when using files larger than 1 KB"], ans: 0, exp: "Once weights are pulled locally, Ollama runs completely offline with zero API keys." },
@@ -892,7 +1112,6 @@ class WordCountHarness:
     { cat: "Local LLMs & Ollama", q: "Where does Ollama store downloaded model blobs on Windows by default?", options: ["C:\\Users\\<username>\\.ollama\\models", "C:\\Program Files\\Python312\\Lib", "C:\\Windows\\System32\\drivers", "C:\\Users\\<username>\\AppData\\Local\\Temp"], ans: 0, exp: "Ollama stores manifests and weight blobs under the user's .ollama\\models directory." },
     { cat: "Local LLMs & Ollama", q: "Which command lets you interactively test `llama3.2` directly in your terminal?", options: ["ollama run llama3.2", "ollama compile llama3.2", "python llama3.2", "ollama serve --test"], ans: 0, exp: "ollama run <model> starts an interactive prompt session or runs a one-shot prompt." },
 
-    // Category 4: Model Sizes, Parameters & Comparisons (38-50)
     { cat: "Model Comparison & Scaling", q: "What are the disk download size and parameter count of the default `llama3.2` (`:3b` / `:latest`) tag?", options: ["2.0 GB disk size and 3 billion parameters", "4.7 GB disk size and 7 billion parameters", "1.3 GB disk size and 1 billion parameters", "8.0 GB disk size and 12 billion parameters"], ans: 0, exp: "The default llama3.2 tag is the 3B model (~2.0 GB on disk, ~3.0–4.0 GB RAM/VRAM)." },
     { cat: "Model Comparison & Scaling", q: "How large is `llama3.2:1b` on disk and in approximate RAM/VRAM?", options: ["1.3 GB on disk and ~2.0–2.5 GB RAM/VRAM", "5.2 GB on disk and ~6.5–8.5 GB RAM/VRAM", "0 GB on disk (cloud-only)", "12 GB on disk and 24 GB RAM"], ans: 0, exp: "llama3.2:1b is 1.3 GB on disk and fits comfortably in ~2.0–2.5 GB of memory." },
     { cat: "Model Comparison & Scaling", q: "How many parameters does `qwen2.5-coder:latest` (`:7b`) have, and what is its Ollama disk size?", options: ["7 billion parameters (7.61B actual) and 4.7 GB disk size", "3 billion parameters and 2.0 GB disk size", "1 billion parameters and 1.3 GB disk size", "72 billion parameters and 40 GB disk size"], ans: 0, exp: "qwen2.5-coder:7b is 4.7 GB on disk and has 7.61B total parameters." },
@@ -909,7 +1128,7 @@ class WordCountHarness:
   ];
 
   let questions = [];
-  let answeredMap = {}; // index -> { chosenOriginalIdx, isCorrect }
+  let answeredMap = {};
 
   function cloneAndOrderQuestions(shuffle) {
     const base = RAW_QUESTIONS.map((q, idx) => {
